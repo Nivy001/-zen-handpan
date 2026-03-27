@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>音频测试</title>
+</head>
+<body>
+    <h1>手碟音频测试</h1>
+    <div id="log"></div>
+    <button id="testBtn">测试播放</button>
+
+    <script>
+        const log = (msg) => {
+            document.getElementById('log').innerHTML += `<p>${msg}</p>`;
+            console.log(msg);
+        };
+
+        let audioCtx;
+        let sample = null;
+
+        document.getElementById('testBtn').addEventListener('click', async () => {
+            try {
+                // 初始化音频上下文
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                log(`AudioContext 创建成功，状态: ${audioCtx.state}`);
+
+                // 尝试加载 D3.flac
+                const url = 'static/shellopan/D3.flac';
+                log(`尝试加载: ${url}`);
+
+                const resp = await fetch(url);
+                log(`Fetch 状态: ${resp.status} ${resp.statusText}`);
+
+                if (!resp.ok) {
+                    throw new Error(`HTTP ${resp.status}`);
+                }
+
+                const buf = await resp.arrayBuffer();
+                log(`ArrayBuffer 大小: ${buf.byteLength} bytes`);
+
+                // 尝试解码
+                try {
+                    sample = await audioCtx.decodeAudioData(buf);
+                    log(`解码成功! 采样率: ${sample.sampleRate}, 声道: ${sample.numberOfChannels}, 长度: ${sample.duration.toFixed(2)}s`);
+
+                    // 播放
+                    const src = audioCtx.createBufferSource();
+                    src.buffer = sample;
+                    const gain = audioCtx.createGain();
+                    gain.gain.value = 0.8;
+                    src.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    src.start(0);
+                    log('正在播放...');
+                } catch (decodeErr) {
+                    log(`解码失败: ${decodeErr.message}`);
+
+                    // 尝试用 Audio 元素
+                    log('尝试用 HTMLAudioElement...');
+                    const audio = new Audio(url);
+                    audio.volume = 0.8;
+                    await audio.play();
+                    log('Audio 元素播放成功!');
+                }
+
+            } catch (err) {
+                log(`错误: ${err.message}`);
+            }
+        });
+    </script>
+</body>
+</html>

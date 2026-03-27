@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>禅意手碟旋律生成器</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #f5f7fa 0%, #e4e8ec 100%);
+            display: flex; align-items: center; justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 500px;
+            width: 100%;
+            position: relative;
+            z-index: 1;
+        }
+
+        header { text-align: center; margin-bottom: 20px; }
+        header h1 { font-size: 26px; font-weight: 300; color: #2c3e50; letter-spacing: 2px; }
+        header .subtitle { font-size: 13px; color: #95a5a6; }
+
+        /* 手碟容器 */
+        .handpan-wrapper {
+            position: relative;
+            width: 380px;
+            height: 380px;
+            margin: 0 auto 20px;
+        }
+
+        .handpan-svg {
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+            filter: drop-shadow(0 15px 40px rgba(0,0,0,0.3));
+        }
+
+        /* 音符样式 */
+        .note-circle {
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .note-circle:hover {
+            filter: brightness(1.2);
+        }
+
+        .note-circle.active {
+            filter: brightness(1.4) drop-shadow(0 0 15px rgba(255,255,255,0.8));
+        }
+
+        .note-text {
+            pointer-events: none;
+            font-size: 14px;
+            font-weight: 600;
+            fill: rgba(255,255,255,0.9);
+            text-anchor: middle;
+            dominant-baseline: middle;
+            user-select: none;
+        }
+
+        .note-text.dark { fill: rgba(0,0,0,0.8); }
+
+        /* 皮肤选择器 */
+        .skin-selector {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .skin-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 3px solid transparent;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .skin-btn:hover { transform: scale(1.1); }
+        .skin-btn.active { border-color: #4a90d9; box-shadow: 0 0 0 3px rgba(74,144,217,0.3); }
+
+        .skin-btn.metallic {
+            background: linear-gradient(135deg, #c0c0c0 0%, #808080 50%, #404040 100%);
+        }
+
+        .skin-btn.wooden {
+            background: linear-gradient(135deg, #d4a574 0%, #8b6914 50%, #4a3728 100%);
+        }
+
+        .skin-btn.cosmic {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+        }
+
+        /* 控制面板 */
+        .controls {
+            background: rgba(255,255,255,0.95);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+        }
+
+        .mode-selector { display: flex; gap: 10px; margin-bottom: 20px; }
+        .mode-btn {
+            flex: 1; padding: 12px; border: 2px solid #e0e0e0;
+            border-radius: 12px; background: white; cursor: pointer;
+            font-size: 14px; transition: all 0.3s;
+        }
+        .mode-btn.active { border-color: #4a90d9; background: #f0f7ff; color: #4a90d9; }
+
+        .sliders { margin-bottom: 20px; }
+        .slider-group { margin-bottom: 15px; }
+        .slider-group label {
+            display: flex; justify-content: space-between;
+            font-size: 13px; color: #555; margin-bottom: 6px;
+        }
+
+        input[type="range"] {
+            width: 100%; height: 6px; border-radius: 3px;
+            background: #e0e0e0; -webkit-appearance: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 18px; height: 18px;
+            border-radius: 50%; background: #4a90d9; cursor: pointer;
+        }
+
+        .playback-controls { display: flex; gap: 10px; }
+        .control-btn {
+            flex: 1; padding: 14px; border: none;
+            border-radius: 12px; cursor: pointer; color: white;
+            font-size: 14px; transition: all 0.3s;
+        }
+        .control-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .control-btn.play { background: #4a90d9; }
+        .control-btn.play.playing { background: #e74c3c; }
+        .control-btn.stop { background: #95a5a6; }
+        .control-btn.random { background: #27ae60; }
+
+        .manual-hint { text-align: center; padding: 20px; background: #f8f9fa; border-radius: 12px; }
+        .play-status { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 15px; }
+        .pulse { width: 10px; height: 10px; background: #4a90d9; border-radius: 50%; animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+        .start-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.75); display: flex;
+            align-items: center; justify-content: center; z-index: 1000;
+        }
+        .start-btn {
+            background: #4a90d9; color: white; padding: 20px 40px;
+            border-radius: 30px; font-size: 18px; border: none; cursor: pointer;
+            animation: breathe 3s ease-in-out infinite;
+        }
+        @keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+
+        .scale-info { text-align: center; margin-bottom: 15px; color: #666; font-size: 12px; }
+
+        .hidden { display: none !important; }
+
+        @media (max-width: 480px) {
+            .handpan-wrapper { width: 300px; height: 300px; }
+            header h1 { font-size: 22px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="start-overlay" id="startOverlay">
+        <button class="start-btn">🧘 点击开始体验禅意手碟</button>
+    </div>
+
+    <div class="container">
+        <header>
+            <h1>禅意手碟旋律生成器</h1>
+            <p class="subtitle">Zen Handpan Melody Generator</p>
+        </header>
+
+        <!-- 皮肤选择 -->
+        <div class="skin-selector">
+            <div class="skin-btn metallic active" data-skin="metallic" title="经典金属"></div>
+            <div class="skin-btn wooden" data-skin="wooden" title="自然木纹"></div>
+            <div class="skin-btn cosmic" data-skin="cosmic" title="深邃星空"></div>
+        </div>
+
+        <!-- 手碟 -->
+        <div class="handpan-wrapper">
+            <svg class="handpan-svg" viewBox="0 0 400 400" id="handpanSvg">
+                <!-- 定义滤镜和渐变 -->
+                <defs>
+                    <!-- 皮肤1: 经典金属 -->
+                    <radialGradient id="metal-body" cx="30%" cy="30%">
+                        <stop offset="0%" stop-color="#c0c0c0"/>
+                        <stop offset="50%" stop-color="#808080"/>
+                        <stop offset="100%" stop-color="#404040"/>
+                    </radialGradient>
+                    <radialGradient id="metal-note-outer" cx="30%" cy="30%">
+                        <stop offset="0%" stop-color="#a0a0a0"/>
+                        <stop offset="100%" stop-color="#606060"/>
+                    </radialGradient>
+                    <radialGradient id="metal-note-inner" cx="30%" cy="30%">
+                        <stop offset="0%" stop-color="#707070"/>
+                        <stop offset="100%" stop-color="#404040"/>
+                    </radialGradient>
+                    <radialGradient id="metal-ding" cx="30%" cy="30%">
+                        <stop offset="0%" stop-color="#e8e8e8"/>
+                        <stop offset="100%" stop-color="#a0a0a0"/>
+                    </radialGradient>
+
+                    <!-- 皮肤2: 自然木纹 -->
+                    <radialGradient id="wood-body" cx="50%" cy="50%">
+                        <stop offset="0%" stop-color="#d4a574"/>
+                        <stop offset="50%" stop-color="#a67c52"/>
+                        <stop offset="100%" stop-color="#5c4033"/>
+                    </radialGradient>
+                    <radialGradient id="wood-note-outer" cx="50%" cy="50%">
+                        <stop offset="0%" stop-color="#c49a6c"/>
+                        <stop offset="100%" stop-color="#8b6914"/>
+                    </radialGradient>
+                    <radialGradient id="wood-note-inner" cx="50%" cy="50%">
+                        <stop offset="0%" stop-color="#a67c52"/>
+                        <stop offset="100%" stop-color="#654321"/>
+                    </radialGradient>
+                    <radialGradient id="wood-ding" cx="50%" cy="50%">
+                        <stop offset="0%" stop-color="#e8d5c4"/>
+                        <stop offset="100%" stop-color="#b8956a"/>
+                    </radialGradient>
+
+                    <!-- 皮肤3: 深邃星空 -->
+                    <radialGradient id="cosmic-body" cx="50%" cy="50%">
+                        <stop offset="0%" stop-color="#1a1a2e"/>
+                        <stop offset="50%" stop-color="#16213e"/>
+                        <stop offset="100%" stop-color="#0f0f23"/>
+                    </radialGradient>
+                    <radialGradient id="cosmic-note-outer" cx="30%" cy="30%">
+                        <stop offset="0%" stop-color="#667eea"/>
+                        <stop offset="50%" stop-color="#764ba2"/>
+                        <stop offset="100%" stop-color="#4a148c"/>
+                    </radialGradient>
+                    <radialGradient id="cosmic-note-inner" cx="70%" cy="70%">
+                        <stop offset="0%" stop-color="#f093fb"/>
+                        <stop offset="50%" stop-color="#f5576c"/>
+                        <stop offset="100%" stop-color="#6a1b9a"/>
+                    </radialGradient>
+                    <radialGradient id="cosmic-ding" cx="50%" cy="50%">
+                        <stop offset="0%" stop-color="#a78bfa"/>
+                        <stop offset="100%" stop-color="#5b21b6"/>
+                    </radialGradient>
+
+                    <!-- 发光效果 -->
+                    <filter id="glow">
+                        <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+                        <feMerge>
+                            <feMergeNode in="coloredBlur"/>
+                            <feMergeNode in="SourceGraphic"/>
+                        </feMerge>
+                    </filter>
+                </defs>
+
+                <!-- 手碟主体 -->
+                <circle cx="200" cy="200" r="190" fill="url(#metal-body)" id="panBody"/>
+
+                <!-- 音符组 -->
+                <g id="notesGroup"></g>
+
+                <!-- Ding (中心) -->
+                <circle cx="200" cy="200" r="35" fill="url(#metal-ding)" id="dingCircle" class="note-circle"/>
+                <text x="200" y="200" class="note-text" id="dingText">D3</text>
+            </svg>
+        </div>
+
+        <div class="scale-info">Kurd Extended 10+6+1 · D/ (F)(G) A A# C D E F G A A# C (D)(E)(F)(G)</div>
+
+        <div class="controls">
+            <div class="mode-selector">
+                <button class="mode-btn active" data-mode="manual">✋ 手动</button>
+                <button class="mode-btn" data-mode="auto">🎵 自动</button>
+            </div>
+
+            <div class="sliders">
+                <div class="slider-group">
+                    <label><span>音量</span><span id="volVal">80%</span></label>
+                    <input type="range" id="volume" min="0" max="1" step="0.01" value="0.8">
+                </div>
+                <div class="slider-group">
+                    <label><span>混响</span><span id="revVal">50%</span></label>
+                    <input type="range" id="reverb" min="0" max="1" step="0.01" value="0.5">
+                </div>
+                <div class="slider-group hidden" id="bpmGroup">
+                    <label><span>速度</span><span id="bpmVal">60 BPM</span></label>
+                    <input type="range" id="bpm" min="40" max="100" step="5" value="60">
+                </div>
+            </div>
+
+            <div class="playback-controls hidden" id="playbackControls">
+                <button class="control-btn play" id="playBtn">▶ 播放</button>
+                <button class="control-btn stop" id="stopBtn" disabled>⏹ 停止</button>
+                <button class="control-btn random" id="randomBtn">🎲 新旋律</button>
+            </div>
+
+            <div class="manual-hint" id="manualHint">
+                <p>点击手碟上的音符来演奏</p>
+            </div>
+
+            <div class="play-status hidden" id="playStatus">
+                <span class="pulse"></span>
+                <span>正在播放...</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 音符配置 - 内外两圈结构
+        // 外圈10音 (顶部) - 均匀排布
+        const OUTER_NOTES = [
+            { name: 'A3', display: 'A3', angle: 0 },
+            { name: 'A#3', display: 'A#3', angle: 36 },
+            { name: 'C4', display: 'C4', angle: 72 },
+            { name: 'D4', display: 'D4', angle: 108 },
+            { name: 'E4', display: 'E4', angle: 144 },
+            { name: 'F4', display: 'F4', angle: 180 },
+            { name: 'G4', display: 'G4', angle: 216 },
+            { name: 'A4', display: 'A4', angle: 252 },
+            { name: 'A#4', display: 'A#4', angle: 288 },
+            { name: 'C5', display: 'C5', angle: 324 },
+        ];
+
+        // 内圈6音 (底部) - 均匀排布
+        const INNER_NOTES = [
+            { name: 'F3', display: 'F3', angle: 0 },
+            { name: 'G3', display: 'G3', angle: 60 },
+            { name: 'D5', display: 'D5', angle: 120 },
+            { name: 'E5', display: 'E5', angle: 180 },
+            { name: 'F5', display: 'F5', angle: 240 },
+            { name: 'G5', display: 'G5', angle: 300 },
+        ];
+
+        // 中心Ding
+        const DING_NOTE = { name: 'D3', display: 'D3' };
+
+        // 采样映射
+        const SAMPLES = {
+            'D3': 'D3.flac', 'F3': 'F3.flac', 'G3': 'G3.flac', 'A3': 'A3.flac',
+            'A#3': 'As3.flac', 'C4': 'C4.flac', 'D4': 'D4.flac', 'E4': 'E4.flac',
+            'F4': 'F4.flac', 'G4': 'G4.flac', 'A4': 'A4.flac', 'A#4': 'As4.flac',
+            'C5': 'C5.flac', 'D5': 'D5.flac', 'E5': 'E5.flac', 'F5': 'F5.flac', 'G5': 'G5.flac'
+        };
+
+        // 皮肤配置
+        const SKINS = {
+            metallic: { body: 'metal-body', outer: 'metal-note-outer', inner: 'metal-note-inner', ding: 'metal-ding', text: false },
+            wooden: { body: 'wood-body', outer: 'wood-note-outer', inner: 'wood-note-inner', ding: 'wood-ding', text: true },
+            cosmic: { body: 'cosmic-body', outer: 'cosmic-note-outer', inner: 'cosmic-note-inner', ding: 'cosmic-ding', text: false }
+        };
+
+        // 状态
+        let audioCtx, masterGain, convolver, reverbGain, dryGain;
+        let samples = {};
+        let currentSkin = 'metallic';
+        let isPlaying = false;
+        let timeouts = [];
+        let mode = 'manual';
+        let volume = 0.8, reverb = 0.5, bpm = 60;
+        let melody = [];
+
+        // 初始化
+        async function init() {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+            convolver = audioCtx.createConvolver();
+            reverbGain = audioCtx.createGain();
+            dryGain = audioCtx.createGain();
+            masterGain = audioCtx.createGain();
+
+            convolver.buffer = createReverb();
+            reverbGain.gain.value = reverb;
+            dryGain.gain.value = 1 - reverb * 0.5;
+            masterGain.gain.value = volume;
+
+            dryGain.connect(masterGain);
+            convolver.connect(reverbGain);
+            reverbGain.connect(masterGain);
+            masterGain.connect(audioCtx.destination);
+
+            await loadSamples();
+        }
+
+        function createReverb() {
+            const rate = audioCtx.sampleRate;
+            const len = rate * 2.5;
+            const impulse = audioCtx.createBuffer(2, len, rate);
+            for (let c = 0; c < 2; c++) {
+                const data = impulse.getChannelData(c);
+                for (let i = 0; i < len; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5);
+                }
+            }
+            return impulse;
+        }
+
+        async function loadSamples() {
+            for (const [note, file] of Object.entries(SAMPLES)) {
+                try {
+                    const resp = await fetch(`static/shellopan/${file}`);
+                    if (resp.ok) {
+                        const buf = await resp.arrayBuffer();
+                        samples[note] = await audioCtx.decodeAudioData(buf);
+                    }
+                } catch (e) { console.warn('Failed to load', note); }
+            }
+        }
+
+        // 渲染音符
+        function renderNotes() {
+            const group = document.getElementById('notesGroup');
+            group.innerHTML = '';
+
+            const skin = SKINS[currentSkin];
+
+            // 外圈10音 - 半径145
+            OUTER_NOTES.forEach((note, i) => {
+                const rad = (note.angle - 90) * Math.PI / 180;
+                const cx = 200 + Math.cos(rad) * 145;
+                const cy = 200 + Math.sin(rad) * 145;
+
+                const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                circle.setAttribute('cx', cx);
+                circle.setAttribute('cy', cy);
+                circle.setAttribute('r', 28);
+                circle.setAttribute('fill', `url(#${skin.outer})`);
+                circle.setAttribute('class', 'note-circle');
+                circle.dataset.note = note.name;
+
+                const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                text.setAttribute('x', cx);
+                text.setAttribute('y', cy);
+                text.setAttribute('class', skin.text ? 'note-text dark' : 'note-text');
+                text.textContent = note.display;
+
+                [circle, text].forEach(el => {
+                    el.addEventListener('mousedown', (e) => { e.stopPropagation(); playNote(note.name, circle); });
+                    el.addEventListener('touchstart', (e) => { e.stopPropagation(); e.preventDefault(); playNote(note.name, circle); });
+                });
+
+                group.appendChild(circle);
+                group.appendChild(text);
+            });
+
+            // 内圈6音 - 半径85
+            INNER_NOTES.forEach((note, i) => {
+                const rad = (note.angle - 90) * Math.PI / 180;
+                const cx = 200 + Math.cos(rad) * 85;
+                const cy = 200 + Math.sin(rad) * 85;
+
+                const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                circle.setAttribute('cx', cx);
+                circle.setAttribute('cy', cy);
+                circle.setAttribute('r', 22);
+                circle.setAttribute('fill', `url(#${skin.inner})`);
+                circle.setAttribute('class', 'note-circle');
+                circle.dataset.note = note.name;
+
+                const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                text.setAttribute('x', cx);
+                text.setAttribute('y', cy);
+                text.setAttribute('class', skin.text ? 'note-text dark' : 'note-text');
+                text.setAttribute('font-size', '12');
+                text.textContent = note.display;
+
+                [circle, text].forEach(el => {
+                    el.addEventListener('mousedown', (e) => { e.stopPropagation(); playNote(note.name, circle); });
+                    el.addEventListener('touchstart', (e) => { e.stopPropagation(); e.preventDefault(); playNote(note.name, circle); });
+                });
+
+                group.appendChild(circle);
+                group.appendChild(text);
+            });
+
+            // 更新皮肤
+            document.getElementById('panBody').setAttribute('fill', `url(#${skin.body})`);
+            document.getElementById('dingCircle').setAttribute('fill', `url(#${skin.ding})`);
+            document.getElementById('dingText').setAttribute('class', skin.text ? 'note-text dark' : 'note-text');
+        }
+
+        // 切换皮肤
+        function setSkin(skinName) {
+            currentSkin = skinName;
+            document.querySelectorAll('.skin-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.skin === skinName);
+            });
+            renderNotes();
+        }
+
+        // 播放
+        function playNote(noteName, element) {
+            if (!audioCtx) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            // 视觉反馈
+            if (element) {
+                element.classList.add('active');
+                setTimeout(() => element.classList.remove('active'), 200);
+            }
+
+            // 音频
+            const buf = samples[noteName];
+            if (buf) {
+                const src = audioCtx.createBufferSource();
+                src.buffer = buf;
+                const gain = audioCtx.createGain();
+                gain.gain.value = volume;
+                src.connect(gain);
+                gain.connect(dryGain);
+                gain.connect(convolver);
+                src.start(0);
+            }
+        }
+
+        // Ding点击
+        document.getElementById('dingCircle').addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+            playNote('D3', e.target);
+        });
+
+        document.getElementById('dingCircle').addEventListener('touchstart', (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            playNote('D3', e.target);
+        });
+
+        // 旋律生成和播放
+        function genMelody() {
+            melody = [];
+            let t = 0;
+            const beat = 60 / bpm;
+            const allNotes = [...OUTER_NOTES, ...INNER_NOTES].map(n => n.name);
+
+            for (let i = 0; i < 24; i++) {
+                if (Math.random() < 0.25) { t += 0.5 * beat; continue; }
+                const note = allNotes[Math.floor(Math.random() * allNotes.length)];
+                const dur = [0.5, 1, 1.5, 2][Math.floor(Math.random() * 4)];
+                melody.push({ note, time: t, dur: dur * beat });
+                t += dur * beat;
+            }
+        }
+
+        function playMelody() {
+            if (melody.length === 0) genMelody();
+            isPlaying = true;
+            updateUI();
+
+            melody.forEach(evt => {
+                timeouts.push(setTimeout(() => {
+                    if (!isPlaying) return;
+                    const el = document.querySelector(`[data-note="${evt.note}"]`);
+                    playNote(evt.note, el);
+                }, evt.time * 1000));
+            });
+
+            const last = melody[melody.length - 1];
+            if (last) {
+                timeouts.push(setTimeout(() => {
+                    if (isPlaying) { clearTimeouts(); playMelody(); }
+                }, (last.time + last.dur) * 1000 + 300));
+            }
+        }
+
+        function clearTimeouts() { timeouts.forEach(t => clearTimeout(t)); timeouts = []; }
+        function stop() { isPlaying = false; clearTimeouts(); updateUI(); }
+
+        function updateUI() {
+            const btn = document.getElementById('playBtn');
+            btn.classList.toggle('playing', isPlaying);
+            btn.textContent = isPlaying ? '⏸ 暂停' : '▶ 播放';
+            document.getElementById('stopBtn').disabled = !isPlaying;
+            document.getElementById('playStatus').classList.toggle('hidden', !isPlaying);
+        }
+
+        function setMode(m) {
+            mode = m;
+            document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
+            const auto = mode === 'auto';
+            document.getElementById('playbackControls').classList.toggle('hidden', !auto);
+            document.getElementById('manualHint').classList.toggle('hidden', auto);
+            document.getElementById('bpmGroup').classList.toggle('hidden', !auto);
+            if (!auto) stop();
+        }
+
+        // 事件绑定
+        document.addEventListener('DOMContentLoaded', () => {
+            renderNotes();
+
+            // 启动
+            document.getElementById('startOverlay').addEventListener('click', async () => {
+                document.getElementById('startOverlay').classList.add('hidden');
+                await init();
+            });
+
+            // 皮肤切换
+            document.querySelectorAll('.skin-btn').forEach(btn => {
+                btn.addEventListener('click', () => setSkin(btn.dataset.skin));
+            });
+
+            // 模式
+            document.querySelectorAll('.mode-btn').forEach(b => {
+                b.addEventListener('click', () => setMode(b.dataset.mode));
+            });
+
+            // 控件
+            document.getElementById('volume').addEventListener('input', (e) => {
+                volume = parseFloat(e.target.value);
+                document.getElementById('volVal').textContent = Math.round(volume * 100) + '%';
+                if (masterGain) masterGain.gain.value = volume;
+            });
+
+            document.getElementById('reverb').addEventListener('input', (e) => {
+                reverb = parseFloat(e.target.value);
+                document.getElementById('revVal').textContent = Math.round(reverb * 100) + '%';
+                if (reverbGain) reverbGain.gain.value = reverb;
+                if (dryGain) dryGain.gain.value = 1 - reverb * 0.5;
+            });
+
+            document.getElementById('bpm').addEventListener('input', (e) => {
+                bpm = parseInt(e.target.value);
+                document.getElementById('bpmVal').textContent = bpm + ' BPM';
+            });
+
+            // 播放控制
+            document.getElementById('playBtn').addEventListener('click', () => {
+                if (isPlaying) stop(); else playMelody();
+            });
+            document.getElementById('stopBtn').addEventListener('click', stop);
+            document.getElementById('randomBtn').addEventListener('click', () => {
+                genMelody();
+                if (isPlaying) { clearTimeouts(); playMelody(); }
+            });
+
+            setMode('manual');
+        });
+    </script>
+</body>
+</html>
